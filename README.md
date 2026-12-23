@@ -6,7 +6,7 @@
 
 ![SenseForge showing a live controller](docs/screenshots/home.png)
 
-> SenseForge is new, and this release hasn't been tested on a wide range of PCs and controllers yet. If something feels wrong, please [open an issue](https://github.com/HUNKTheElite/SenseForge/issues) and include the Activity list from Settings.
+> SenseForge is an early release. It has been tested with automated tests and simulated games, but not yet on a Windows PC with a real DualSense. If something feels wrong, please [open an issue](https://github.com/HUNKTheElite/SenseForge/issues) and include the Activity list from Settings.
 
 ## Install
 
