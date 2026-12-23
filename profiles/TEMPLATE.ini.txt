@@ -1,0 +1,40 @@
+; Copy to <game>.ini to add a game. Only [game] process= is required.
+[game]
+id=my_game
+name=My Game
+process=MyGame.exe            ; comma-separated exe names
+adapter=audio                 ; f1 | forza | outgauge | acshm | audio | none   (all external / official)
+port=0                        ; UDP port for the game's official telemetry output
+genre=action                  ; generic driving shooter action horror competitive flight sports platformer
+mode=parity                   ; replace (SenseForge drives all) | parity (add PS5 features PC lacks) | passive
+takeover_triggers=0           ; 1 = drive triggers even if the PC version has native ones
+audio_fallback=1
+[ps5]
+features=triggers,haptics,speaker,lightbar   ; what the PS5 version of the game offers
+[pc]
+native=none                   ; what the PC version already does itself
+[settings]
+menu=ps5system                ; ps5system spiderman2 milesmorales gt7 f1 gta6 gta5ps5 cyberpunk cod gowr tlou re4
+vibration_mode=experiential   ; experiential | functional | off
+haptic_style=hd               ; hd | classic
+trigger_intensity=strong      ; off | weak | medium | strong
+trigger_resistance=1
+trigger_vibration=1
+left_trigger_strength=1.0
+right_trigger_strength=1.0
+speaker_volume=1.0            ; per-game speaker volume 0..1 (multiplies the app slider)
+lightbar_brightness=1.0
+combat_vibration_cues=0
+dialogue_haptics=0
+[audio]
+tone=                         ; balanced punchy rumble texture cinematic music accessibility (empty = by genre)
+[modules]
+vehicle=1.0
+weapon=1.0
+footsteps=0.8
+environment=0.7
+vitals=1.0
+speaker=0.5                   ; speaker cue level
+passthrough=0.5               ; audio-to-haptics feed (audio adapter)
+input_haptics=1.0             ; multiplies the app's Button-press haptics slider (which starts at 0)
+lightbar=1
