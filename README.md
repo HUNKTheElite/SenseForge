@@ -2,7 +2,7 @@
 
 **PS5-style controller feedback for PC games.** SenseForge brings DualSense haptics, adaptive triggers, speaker sounds and reactive light to PC games, including older ones that never supported the controller.
 
-**[Download the latest version](https://github.com/HUNKTheElite/SenseForge/releases/latest)** for Windows 10 or 11 (64-bit), or [give a tip on Ko-fi](https://ko-fi.com/K3K52B19PL). This app was made free with love.
+**[Download SenseForge 1.4.0](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.0-win64.zip)** for Windows 10 or 11 (64-bit), or [give a tip on Ko-fi](https://ko-fi.com/K3K52B19PL). This app was made free with love.
 
 ![SenseForge showing a live controller](docs/screenshots/home.png)
 
@@ -10,7 +10,7 @@
 
 ## Install
 
-1. Download `SenseForge-<version>-win64.zip` from [Releases](https://github.com/HUNKTheElite/SenseForge/releases/latest) and extract it somewhere you can write to, such as Documents.
+1. Download [SenseForge-1.4.0-win64.zip](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.0-win64.zip) and extract it somewhere you can write to, such as Documents.
 2. Run `SenseForge.exe`. The app isn't code-signed, so Windows SmartScreen may warn you the first time.
 
 **Updates:** SenseForge asks GitHub once a day whether there is a newer release and shows a card in the sidebar. It installs only when you click it, checks the download against GitHub's checksum, and keeps your settings and any profiles you edited. Turn checks off under Settings.
