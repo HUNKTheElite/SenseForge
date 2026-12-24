@@ -2,7 +2,7 @@
 
 **PS5-style controller feedback for PC games.** SenseForge brings DualSense haptics, adaptive triggers, speaker sounds and reactive light to PC games, including older ones that never supported the controller.
 
-**[Download SenseForge 1.4.0](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.0-win64.zip)** for Windows 10 or 11 (64-bit), or [give a tip on Ko-fi](https://ko-fi.com/K3K52B19PL). This app was made free with love.
+**[Download SenseForge 1.4.1](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.1-win64.zip)** for Windows 10 or 11 (64-bit), or [give a tip on Ko-fi](https://ko-fi.com/K3K52B19PL). This app was made free with love.
 
 ![SenseForge showing a live controller](docs/screenshots/home.png)
 
@@ -10,7 +10,7 @@
 
 ## Install
 
-1. Download [SenseForge-1.4.0-win64.zip](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.0-win64.zip) and extract it somewhere you can write to, such as Documents.
+1. Download [SenseForge-1.4.1-win64.zip](https://github.com/HUNKTheElite/SenseForge/raw/main/download/SenseForge-1.4.1-win64.zip) and extract it somewhere you can write to, such as Documents.
 2. Run `SenseForge.exe`. The app isn't code-signed, so Windows SmartScreen may warn you the first time.
 
 **Updates:** SenseForge asks GitHub once a day whether there is a newer release and shows a card in the sidebar. It installs only when you click it, checks the download against GitHub's checksum, and keeps your settings and any profiles you edited. Turn checks off under Settings.
@@ -51,6 +51,20 @@ For GTA V Enhanced, SenseForge now works by audio recognition. It only listens t
 ## Controller speaker
 
 The app has a **Volume** slider (0–100%, set on the controller's own speaker volume), **Mute**, and **Test speaker**. The PS5 console layout's "Volume (Speaker for Controller)" option controls the same thing, and each profile can set `speaker_volume=`. *Speaker cue level* sets how loud SenseForge's own cues are within that volume. The speaker needs USB.
+
+## Controller not detected?
+
+The Home page says what SenseForge found, and Settings > Activity has the details. Common causes:
+
+- **The cable only charges.** Windows should make its "device connected" sound when you plug in. If it doesn't, try another cable and a USB port directly on the PC.
+- **Another controller app has it.** DS4Windows, DSX, reWASD and HidHide can lock or hide the controller. Close them (including the tray icon), or add `SenseForge.exe` to HidHide's allowed apps, then plug the controller in again.
+- **It isn't a DualSense.** SenseForge works with the PS5 DualSense and DualSense Edge, not PS4 or third-party controllers.
+
+## New in 1.4.1
+
+- **Clear reasons when a controller isn't detected**, instead of the same message every time.
+- Notices when the controller is unplugged and reconnects by itself.
+- Switches from Bluetooth to USB when you plug in the cable.
 
 ## New in 1.4
 

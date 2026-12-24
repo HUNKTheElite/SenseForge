@@ -75,6 +75,7 @@ private:
     std::thread th_;
     std::atomic<bool> stop_{false};
     double now_ = 0;
+    std::string connectNote_, connectLogged_, blocker_;
     double lastDeviceScan_ = -10, lastGameScan_ = -10;
     std::string testRequest_;
     bool testStop_ = false;

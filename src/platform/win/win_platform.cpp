@@ -5,6 +5,7 @@
 #include <functiondiscoverykeys_devpkey.h>
 #include <propidl.h>
 #include <setupapi.h>
+#include <cfgmgr32.h>
 #include <tlhelp32.h>
 #include <avrt.h>
 extern "C" {
@@ -14,6 +15,7 @@ extern "C" {
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cwchar>
 #include <vector>
 
 namespace sf::win {
@@ -34,51 +36,76 @@ std::wstring widen(const std::string& s) {
 }
 
 // ============================================================ HID
-bool DualSenseHid::open() {
-    close();
+namespace {
+struct HidPath { std::wstring path; PathKind kind; };
+
+// DualSense gamepad interfaces, USB first. Lists paths only; opens nothing.
+std::vector<HidPath> dualSensePaths() {
+    std::vector<HidPath> v;
     GUID hidGuid;
     HidD_GetHidGuid(&hidGuid);
     HDEVINFO set = SetupDiGetClassDevsW(&hidGuid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
-    if (set == INVALID_HANDLE_VALUE) return false;
+    if (set == INVALID_HANDLE_VALUE) return v;
     SP_DEVICE_INTERFACE_DATA ifd{};
     ifd.cbSize = sizeof ifd;
     for (DWORD i = 0; SetupDiEnumDeviceInterfaces(set, nullptr, &hidGuid, i, &ifd); ++i) {
         DWORD need = 0;
         SetupDiGetDeviceInterfaceDetailW(set, &ifd, nullptr, 0, &need, nullptr);
+        if (need < sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W)) continue;
         std::vector<uint8_t> buf(need);
         auto* det = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(buf.data());
         det->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
         if (!SetupDiGetDeviceInterfaceDetailW(set, &ifd, det, need, nullptr, nullptr)) continue;
-        // Only touch Sony devices; never open anyone's keyboard or mouse.
-        std::wstring dp = det->DevicePath;
-        std::transform(dp.begin(), dp.end(), dp.begin(), ::towlower);
-        if (dp.find(L"054c") == std::wstring::npos) continue;
-        HANDLE h = CreateFileW(det->DevicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        std::wstring dp = det->DevicePath, low = dp;
+        std::transform(low.begin(), low.end(), low.begin(), ::towlower);
+        PathKind k = dualSensePath(low);
+        if (k != PathKind::Other) v.push_back({dp, k});
+    }
+    SetupDiDestroyDeviceInfoList(set);
+    std::stable_sort(v.begin(), v.end(), [](const HidPath& a, const HidPath& b) { return a.kind == PathKind::Usb && b.kind != PathKind::Usb; });
+    return v;
+}
+} // namespace
+
+bool DualSenseHid::usbAvailable() {
+    auto v = dualSensePaths();
+    return !v.empty() && v.front().kind == PathKind::Usb;
+}
+
+bool DualSenseHid::open() {
+    close();
+    lost_ = false;
+    probe_ = ControllerProbe{};
+    for (auto& c : dualSensePaths()) {
+        bool first = !probe_.hidFound;
+        probe_.hidFound = true;
+        HANDLE h = CreateFileW(c.path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
-        if (h == INVALID_HANDLE_VALUE) continue;
+        if (h == INVALID_HANDLE_VALUE) {
+            if (first) probe_.openError = GetLastError();
+            continue;
+        }
         HIDD_ATTRIBUTES a{};
         a.Size = sizeof a;
-        if (HidD_GetAttributes(h, &a) && a.VendorID == SONY_VID &&
-            (a.ProductID == DUALSENSE_PID || a.ProductID == DUALSENSE_EDGE_PID)) {
-            PHIDP_PREPARSED_DATA pp = nullptr;
-            HIDP_CAPS caps{};
-            if (HidD_GetPreparsedData(h, &pp)) {
-                HidP_GetCaps(pp, &caps);
-                HidD_FreePreparsedData(pp);
-            }
-            if (caps.UsagePage == 0x01 && caps.Usage == 0x05 && caps.OutputReportByteLength > 0) {   // gamepad collection
+        PHIDP_PREPARSED_DATA pp = nullptr;
+        HIDP_CAPS caps{};
+        if (HidD_GetAttributes(h, &a) && a.VendorID == SONY_VID && (a.ProductID == DUALSENSE_PID || a.ProductID == DUALSENSE_EDGE_PID) &&
+            HidD_GetPreparsedData(h, &pp)) {
+            HidP_GetCaps(pp, &caps);
+            HidD_FreePreparsedData(pp);
+            // The gamepad part is the one with full-size reports in both directions.
+            if (caps.InputReportByteLength >= 64 && caps.OutputReportByteLength >= 48) {
                 h_ = h;
-                path_ = det->DevicePath;
+                path_ = c.path;
                 edge_ = a.ProductID == DUALSENSE_EDGE_PID;
                 inLen_ = caps.InputReportByteLength;
                 outLen_ = caps.OutputReportByteLength;
-                transport_ = inLen_ == 64 ? Transport::Usb : Transport::Bluetooth;
+                transport_ = c.kind == PathKind::Usb ? Transport::Usb : Transport::Bluetooth;
                 break;
             }
         }
         CloseHandle(h);
     }
-    SetupDiDestroyDeviceInfoList(set);
     if (h_ == INVALID_HANDLE_VALUE) return false;
     {
         uint8_t info[64] = {0x20};
@@ -150,6 +177,7 @@ bool DualSenseHid::write(const OutputState& s) {
 void DualSenseHid::readLoop() {
     std::vector<uint8_t> buf(std::max<size_t>(inLen_, 78));
     HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    int readErrors = 0;
     while (!stop_) {
         OVERLAPPED ov{};
         ov.hEvent = ev;
@@ -161,7 +189,12 @@ void DualSenseHid::readLoop() {
             if (w != WAIT_OBJECT_0) { CancelIoEx(h_, &ov); GetOverlappedResult(h_, &ov, &got, TRUE); continue; }
             ok = GetOverlappedResult(h_, &ov, &got, FALSE);
         }
-        if (!ok) { Sleep(50); continue; }
+        if (!ok) {   // unplugged or switched off: let the next device scan reopen it
+            if (++readErrors >= 10) { lost_ = true; break; }
+            Sleep(50);
+            continue;
+        }
+        readErrors = 0;
         InputState in;
         if (parseInputReport(buf.data(), got, transport_, in)) {
             std::lock_guard<std::mutex> l(inMu_);
@@ -170,6 +203,29 @@ void DualSenseHid::readLoop() {
         if (slow_) Sleep(60);   // nothing needs fast input right now
     }
     CloseHandle(ev);
+}
+
+// Looks through the public device list for the reason a DualSense did not open.
+// Reads names and status only.
+void probeDevices(ControllerProbe& p) {
+    HDEVINFO set = SetupDiGetClassDevsW(nullptr, nullptr, nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+    if (set == INVALID_HANDLE_VALUE) return;
+    SP_DEVINFO_DATA d{};
+    d.cbSize = sizeof d;
+    for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &d); ++i) {
+        wchar_t id[400] = {};
+        if (!SetupDiGetDeviceInstanceIdW(set, &d, id, 399, nullptr)) continue;
+        std::wstring s = id;
+        std::transform(s.begin(), s.end(), s.begin(), ::towlower);
+        if (s.rfind(L"usb\\vid_0000&pid_0002", 0) == 0) { p.usbFailed = true; continue; }
+        size_t sony = s.find(L"vid_054c&pid_");
+        if (sony == std::wstring::npos) continue;
+        if (dualSensePath(s) == PathKind::Other) { p.otherSonyPid = uint16_t(std::wcstoul(s.c_str() + sony + 13, nullptr, 16)); continue; }
+        p.deviceFound = true;
+        ULONG status = 0, problem = 0;
+        if (CM_Get_DevNode_Status(&status, &problem, d.DevInst, 0) == CR_SUCCESS && (status & DN_HAS_PROBLEM) && (!p.problem || problem == 22)) p.problem = problem;
+    }
+    SetupDiDestroyDeviceInfoList(set);
 }
 
 // ============================================================ WASAPI helpers

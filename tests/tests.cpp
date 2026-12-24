@@ -1,4 +1,5 @@
 // SenseForge unit tests (portable; run on Linux in CI and on Windows).
+#include "../src/core/controller_probe.h"
 #include "../src/core/dualsense.h"
 #include "../src/core/feedback_engine.h"
 #include "../src/core/profile.h"
@@ -445,7 +446,36 @@ static void testUpdater() {
     CHECK(!unzip(std::vector<uint8_t>(100, 0), f));
 }
 
+static void testControllerProbe() {
+    CHECK(dualSensePath(L"\\\\?\\hid#vid_054c&pid_0ce6&mi_03#8&1&0&0000#{4d1e55b2}") == PathKind::Usb);
+    CHECK(dualSensePath(L"\\\\?\\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0ce6#9&1") == PathKind::Bluetooth);
+    CHECK(dualSensePath(L"\\\\?\\hid#vid_054c&pid_05c4#1") == PathKind::Other);
+    ControllerProbe p;
+    CHECK(connectIssue(p) == ConnectIssue::NothingFound);
+    p.usbFailed = true;
+    CHECK(connectIssue(p) == ConnectIssue::UsbFailed);
+    p.otherSonyPid = 0x05C4;
+    CHECK(connectIssue(p) == ConnectIssue::OtherController);
+    p.deviceFound = true;
+    CHECK(connectIssue(p) == ConnectIssue::NotReady);
+    p.hidFound = true; p.openError = 5;
+    CHECK(connectIssue(p) == ConnectIssue::Hidden);
+    p.openError = 32; p.blocker = "DS4Windows";
+    CHECK(connectIssue(p) == ConnectIssue::Locked && connectAdvice(p).find("DS4Windows has locked") != std::string::npos);
+    p.problem = 22;
+    CHECK(connectIssue(p) == ConnectIssue::Disabled);
+}
+
+static void testReleaseTagFallback() {   // a release tagged "Releases" still updates people
+    std::string sha(64, 'a'), u = "https://github.com/HUNKTheElite/SenseForge/releases/download/Releases/SenseForge-1.4.1-win64.zip";
+    std::string j = "{\"tag_name\":\"Releases\",\"draft\":false,\"prerelease\":false,\"html_url\":\"x\",\"assets\":[{\"name\":\"SenseForge-1.4.1-win64.zip\",\"size\":5,\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"" + u + "\"}]}";
+    ReleaseInfo r;
+    CHECK(parseRelease(j, "https://github.com/HUNKTheElite/SenseForge/releases/download/", r) && r.version == "1.4.1");
+}
+
 int main() {
+    testControllerProbe();
+    testReleaseTagFallback();
     testUpdater();
     testNewEffectsAndInfo();
     testF1AndAc();

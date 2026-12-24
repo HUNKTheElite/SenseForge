@@ -107,6 +107,8 @@ int main(int argc, char** argv) {
     demo.levelL = demo.levelR = .6f;
     UiStatus stop = on; stop.paused = true;
     shot("home_empty", none, AppUi::Home);
+    none.connectNote = "Your controller is plugged in, but DS4Windows is hiding it. If you use HidHide, add SenseForge to its list of allowed apps.";
+    shot("home_blocked", none, AppUi::Home);
     shot("home_ready", on, AppUi::Home);
     shot("home_drive", drive, AppUi::Home);
     shot("games", drive, AppUi::Games);

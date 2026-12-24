@@ -715,7 +715,7 @@ void AppUi::pageHome(const UiStatus& st, UserSettings& us, const UiActions& act)
         else if (st.mode == IntegrationMode::Augment) sub = (st.pcNative ? "The game handles " + sentenceFeatures(st.pcNative) + ". " : std::string()) + "SenseForge adds " +
                                                            sentenceFeatures(uint8_t(st.ps5Features & ~st.pcNative)) + ".";
         else sub = st.telemetryLive ? "Feedback is driven by the game's live data." : "Feedback is driven by the game's sound.";
-    } else if (!st.connected) { title = "Connect your controller"; sub = "Plug in a DualSense with a USB cable for full haptics. Bluetooth works with standard rumble."; }
+    } else if (!st.connected) { title = "Connect your controller"; sub = st.connectNote.empty() ? "Plug in a DualSense with a USB cable for full haptics. Bluetooth works with standard rumble." : st.connectNote; }
     else { title = "Ready to play"; sub = "Start a game and SenseForge loads its profile for you."; }
 
     float lx = s(36), lw = W - cw - s(80);

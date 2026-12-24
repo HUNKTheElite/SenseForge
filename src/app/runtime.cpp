@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -107,6 +108,13 @@ void Runtime::updateAudioOut(bool speaker) {
 }
 
 void Runtime::scanDevice() {
+    if (hid_.isOpen()) {
+        if (hid_.lost()) { hid_.close(); log("Controller disconnected"); }
+        else if (hid_.transport() == Transport::Bluetooth && win::DualSenseHid::usbAvailable()) {
+            hid_.close();
+            log("USB cable plugged in - switching from Bluetooth");
+        }
+    }
     if (!hid_.isOpen()) {
         if (hid_.open()) {
             log(std::string(hid_.isEdge() ? "DualSense Edge" : "DualSense") + " connected via " +
@@ -122,6 +130,15 @@ void Runtime::scanDevice() {
             }
             lowBatteryWarned_ = false;
             lastAudioTry_ = -10;
+            connectNote_.clear();
+            connectLogged_.clear();
+        } else if (uiVisible_) {   // someone is looking: say why
+            ControllerProbe p = hid_.probe();
+            win::probeDevices(p);
+            p.blocker = blocker_;
+            connectNote_ = connectAdvice(p);
+            std::string d = connectDetails(p);
+            if (d != connectLogged_) { log(d); connectLogged_ = d; }
         }
     }
 }
@@ -185,6 +202,11 @@ void Runtime::scanGame() {
         "faceit.exe", "faceitservice.exe", "eaanticheat.gameservice.exe", "pnkbstra.exe", "gamemon.des", "xigncode.exe"};
     anticheat_ = false;
     for (auto& pr : procs) if (anticheat.count(pr.exe)) anticheat_ = true;
+    static const std::map<std::string, std::string> tools = {
+        {"ds4windows.exe", "DS4Windows"}, {"dsx.exe", "DSX"}, {"dualsensex.exe", "DSX"}, {"rewasd.exe", "reWASD"},
+        {"rewasdengine.exe", "reWASD"}, {"rewasdservice.exe", "reWASD"}, {"inputmapper.exe", "InputMapper"}};
+    blocker_.clear();
+    for (auto& pr : procs) { auto t = tools.find(pr.exe); if (t != tools.end()) blocker_ = t->second; }
     const Profile* best = nullptr;
     DWORD pid = 0;
     std::string exe;
@@ -225,8 +247,8 @@ void Runtime::loop() {
         float dt = float(std::min(0.05, now_ - prev));
         prev = now_;
 
-        if (now_ - lastDeviceScan_ > 3.0) { lastDeviceScan_ = now_; scanDevice(); }
         if (now_ - lastGameScan_ > (activeId_ == "idle" ? 2.0 : 4.0)) { lastGameScan_ = now_; scanGame(); }
+        if (now_ - lastDeviceScan_ > 3.0) { lastDeviceScan_ = now_; scanDevice(); }
 
         UserSettings us;
         std::string req;
@@ -431,6 +453,7 @@ void Runtime::publishStatus(const EngineFrame* f, const InputState& in) {
     lastStatus_ = now_;
     UiStatus s;
     s.connected = hid_.isOpen();
+    if (!s.connected) s.connectNote = connectNote_;
     s.edge = hid_.isEdge();
     s.usb = hid_.transport() == Transport::Usb;
     s.input = in;

@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "../../core/controller_probe.h"
 #include "../../core/dualsense.h"
 #include "../../core/haptic_synth.h"
 #include <atomic>
@@ -30,6 +31,9 @@ public:
     std::wstring path() const { return path_; }
     FirmwareInfo firmware() const { return fw_; }
     void setSlow(bool s) { slow_ = s; }
+    bool lost() const { return lost_; }          // the controller went away; reopen it
+    const ControllerProbe& probe() const { return probe_; }   // what the last open() met
+    static bool usbAvailable();                  // a DualSense is on a USB cable right now
     int writeErrors = 0;
 private:
     void readLoop();
@@ -48,8 +52,11 @@ private:
     InputState in_;
     HANDLE writeEvent_ = nullptr;
     FirmwareInfo fw_;
-    std::atomic<bool> slow_{false};
+    std::atomic<bool> slow_{false}, lost_{false};
+    ControllerProbe probe_;
 };
+
+void probeDevices(ControllerProbe& p);   // adds why no controller could be opened
 
 // ---------------- DualSense USB audio endpoint (haptics + speaker) ----------------
 class HapticAudioOut {

@@ -209,7 +209,7 @@ std::string signature(const UiStatus& s) {
     std::string r = b;
     r.append(reinterpret_cast<const char*>(s.left.bytes.data()), 11);
     r.append(reinterpret_cast<const char*>(s.right.bytes.data()), 11);
-    return r + s.gameId + s.test + s.hapticsNote;
+    return r + s.gameId + s.test + s.hapticsNote + s.connectNote;
 }
 
 void addTray() {

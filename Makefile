@@ -1,7 +1,8 @@
 # SenseForge build. `make` builds Linux test/sim binaries; `make win` cross-compiles the Windows app + plugin.
 CORE = src/core/dualsense.cpp src/core/trigger_effects.cpp src/core/haptic_synth.cpp src/core/waveforms.cpp \
        src/core/game_state.cpp src/core/feedback_engine.cpp src/core/profile.cpp src/core/settings_menus.cpp \
-       src/core/scenarios.cpp src/core/audio_haptics.cpp src/core/user_settings.cpp src/core/update_info.cpp
+       src/core/scenarios.cpp src/core/audio_haptics.cpp src/core/user_settings.cpp src/core/update_info.cpp \
+       src/core/controller_probe.cpp
 UI = src/ui/app_ui.cpp src/ui/assets.cpp third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp \
      third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
 UIFLAGS = -Ithird_party/imgui -Ithird_party -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS
@@ -10,7 +11,7 @@ ADAPT = src/adapters/telemetry_adapters.cpp src/adapters/audio_analyzer.cpp
 CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers
 WINCXX = x86_64-w64-mingw32-g++-posix
 WINFLAGS = $(CXXFLAGS) -static -s -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00
-WINLIBS = -lsetupapi -lhid -lole32 -loleaut32 -luuid -lavrt -lws2_32 -lcomctl32 -lgdi32 -luser32 -lshell32 -lwinmm
+WINLIBS = -lsetupapi -lcfgmgr32 -lhid -lole32 -loleaut32 -luuid -lavrt -lws2_32 -lcomctl32 -lgdi32 -luser32 -lshell32 -lwinmm
 
 all: build/linux/tests build/linux/senseforge-sim
 
@@ -42,6 +43,11 @@ build/win/app.res.o: src/app/app.rc src/app/app.manifest src/app/app.ico
 build/win/senseforge-sim.exe: $(CORE) src/tools/simulate.cpp
 	@mkdir -p build/win
 	$(WINCXX) $(WINFLAGS) -o $@ $(CORE) src/tools/simulate.cpp
+
+# Runs the real controller code against a stand-in device (Windows or Wine).
+build/win/hid_test.exe: tests/win_hid_test.cpp src/platform/win/win_platform.* $(CORE)
+	@mkdir -p build/win
+	$(WINCXX) $(WINFLAGS) -Wno-cast-function-type -o $@ $(CORE) tests/win_hid_test.cpp $(WINLIBS)
 
 build/win/tests.exe: $(CORE) $(ADAPT) tests/tests.cpp
 	@mkdir -p build/win

@@ -20,6 +20,7 @@ struct UiUpdate {
 struct UiStatus {
     UiUpdate update;
     bool connected = false, edge = false, usb = false;
+    std::string connectNote;           // why no controller is connected, and what to do
     InputState input;
     std::string firmware;
     bool hdHaptics = false;            // streaming to the USB actuators

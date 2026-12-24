@@ -106,11 +106,20 @@ bool parseRelease(const std::string& json, const std::string& prefix, ReleaseInf
     ReleaseInfo x;
     x.version = r["tag_name"].s;
     if (!x.version.empty() && (x.version[0] == 'v' || x.version[0] == 'V')) x.version.erase(0, 1);
-    if (x.version.empty() || !std::isdigit((unsigned char)x.version[0]) || x.version.size() > 20) return false;
+    auto isVersion = [](const std::string& v) {
+        return !v.empty() && v.size() <= 20 && std::isdigit((unsigned char)v[0]) && v.find_first_not_of("0123456789.") == std::string::npos;
+    };
+    bool tagged = isVersion(x.version);   // otherwise the zip's own name says which version it is
     x.page = r["html_url"].s;
     for (auto& a : r["assets"].a) {
         const std::string &name = a["name"].s, &url = a["browser_download_url"].s, &dig = a["digest"].s;
         if (!endsWith(name, "-win64.zip") || !startsWith(url, prefix) || !startsWith(dig, "sha256:") || dig.size() != 71) continue;
+        if (!tagged) {
+            const std::string pre = "SenseForge-", post = "-win64.zip";
+            if (!startsWith(name, pre) || name.size() <= pre.size() + post.size()) continue;
+            x.version = name.substr(pre.size(), name.size() - pre.size() - post.size());
+            if (!isVersion(x.version)) continue;
+        }
         x.assetUrl = url;
         x.sha256 = dig.substr(7);
         for (auto& c : x.sha256) c = char(std::tolower((unsigned char)c));
